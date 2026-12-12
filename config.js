@@ -8,3 +8,5 @@ const LIVE_URL = 'https://amaqyhxdmuaoltbwrkbd.supabase.co/functions/v1/stocks';
 const DATA_FILE = 'stocks.csv';
 // 화면을 열어 두면 몇 초마다 시세를 새로 받을지
 const AUTO_REFRESH_SEC = 60;
+// 리스트에서 종목을 몇 초 동안 누르고 있으면 '그래프/종목정보' 말풍선을 띄울지 (1000 = 1초)
+const LONG_PRESS_MS = 2000;

@@ -7,12 +7,13 @@
 <meta name="theme-color" content="#1f2a44">
 <!-- 파일을 고친 뒤 GitHub에 올릴 때 위아래 ?v= 뒤 글자를 바꾸면 휴대폰이 예전 파일을 쓰지 않고 새로 받아요 -->
 <title>시총 상위 200</title>
-<link rel="stylesheet" href="style.css?v=20261212b">
+<link rel="stylesheet" href="style.css?v=20261212c">
 </head>
 <body>
 <nav class="tabs">
   <button class="tab on" data-tab="list" type="button">리스트</button>
   <button class="tab" data-tab="chart" type="button">그래프</button>
+  <button class="tab" data-tab="info" type="button">기업정보</button>
 </nav>
 
 <!-- ───── 리스트 탭 ───── -->
@@ -67,8 +68,38 @@
   </footer>
 </section>
 
-<script src="config.js?v=20261212b"></script>
-<script src="app.js?v=20261212b"></script>
-<script src="chart.js?v=20261212b"></script>
+<!-- ───── 기업정보 탭 ───── -->
+<section class="page" id="page-info" hidden>
+  <header>
+    <div class="titlerow">
+      <h1 id="i-name">리스트에서 종목을 눌러 주세요</h1>
+      <div class="cprice" id="i-price"></div>
+    </div>
+    <div class="periods seg2" id="i-kind">
+      <button type="button" data-k="income" class="on">포괄손익계산서</button>
+      <button type="button" data-k="balance">재무상태표</button>
+    </div>
+    <div class="fsrow">
+      <div class="meta" id="i-sub">리스트에서 종목을 길게 누르고 '종목정보'를 고르세요</div>
+      <div class="fs" id="i-fs">
+        <button type="button" data-fs="CFS" class="on">연결</button>
+        <button type="button" data-fs="OFS">별도</button>
+      </div>
+    </div>
+  </header>
+  <div class="tablewrap" id="i-table"></div>
+</section>
+
+<!-- 종목을 길게 누르면 뜨는 말풍선 -->
+<div class="pressmenu" id="pressmenu" hidden>
+  <div class="pm-title" id="pm-title"></div>
+  <button type="button" data-go="chart">그래프</button>
+  <button type="button" data-go="info">종목정보</button>
+</div>
+
+<script src="config.js?v=20261212c"></script>
+<script src="app.js?v=20261212c"></script>
+<script src="chart.js?v=20261212c"></script>
+<script src="info.js?v=20261212c"></script>
 </body>
 </html>

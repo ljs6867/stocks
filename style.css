@@ -73,3 +73,32 @@ tbody tr:active td { background:var(--head); }
 #a-play.on { background:var(--up); border-color:var(--up); color:#fff; }
 .apos { font-size:12px; color:var(--sub); min-width:56px; text-align:right; font-variant-numeric:tabular-nums; }
 .sig { font-weight:700; }
+
+/* ───── 탭 3개 ───── */
+.tabs { grid-template-columns:1fr 1fr 1fr; }
+
+/* ───── 길게 누르기 ───── */
+#list { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+#list tbody tr.pressing td { background:var(--head); transition:background var(--press, 2s) linear; }
+.pressmenu { position:fixed; z-index:50; min-width:180px; background:var(--card); color:var(--text); border:1px solid var(--line);
+             border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.25); padding:8px; display:flex; flex-direction:column; gap:6px; }
+.pressmenu[hidden] { display:none; }
+.pressmenu::after { content:''; position:absolute; left:calc(var(--tip, 50%) - 8px); bottom:-8px; width:14px; height:14px;
+                    background:var(--card); border-right:1px solid var(--line); border-bottom:1px solid var(--line); transform:rotate(45deg); }
+.pressmenu.below::after { bottom:auto; top:-8px; transform:rotate(225deg); }
+.pm-title { font-size:13px; font-weight:700; color:var(--sub); padding:2px 6px 4px; }
+.pressmenu button { padding:11px 12px; font-size:15px; font-weight:600; text-align:left; border:0; border-radius:10px; background:var(--head); color:var(--text); }
+.pressmenu button:active { background:var(--accent); color:var(--bg); }
+
+/* ───── 기업정보 탭 ───── */
+.seg2 { grid-template-columns:1fr 1fr; }
+.fsrow { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; }
+.fs { display:flex; flex:none; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.fs button { padding:5px 12px; font-size:13px; border:0; background:var(--card); color:var(--text); }
+.fs button.on { background:var(--accent); color:var(--bg); font-weight:700; }
+table.fin { font-size:12px; }
+table.fin td.fin-name, table.fin th.fin-name { width:112px; min-width:112px; max-width:112px; white-space:normal; overflow-wrap:anywhere; text-align:left; box-shadow:2px 0 0 var(--line); }
+table.fin td, table.fin th { padding:7px 6px; }
+table.fin tbody tr { cursor:default; }
+table.fin tr.key td { font-weight:700; }
+table.fin tr.key td.fin-name { color:var(--accent); }

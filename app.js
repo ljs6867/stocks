@@ -204,17 +204,67 @@ async function load() {
   loading = false;
 }
 
-// ───── 탭 전환 (리스트 ↔ 그래프) ─────
+// ───── 길게 누름 말풍선 ─────
+let menuCode = null;
+function showMenu(code, [x, y]) {
+  const s = stocks.find(v => v.code === code);
+  if (!s) return;
+  menuCode = code;
+  const m = document.getElementById('pressmenu');
+  document.getElementById('pm-title').textContent = s.name;
+  m.hidden = false;
+  const w = m.offsetWidth, h = m.offsetHeight;
+  const left = Math.min(Math.max(x - w / 2, 8), innerWidth - w - 8);
+  const above = y - h - 16;
+  m.style.left = left + 'px';
+  m.style.top = (above > 8 ? above : y + 16) + 'px';
+  m.classList.toggle('below', above <= 8);
+  m.style.setProperty('--tip', (x - left) + 'px');  // 말풍선 꼬리 위치
+}
+function hideMenu() { document.getElementById('pressmenu').hidden = true; menuCode = null; }
+
+// ───── 탭 전환 (리스트 ↔ 그래프 ↔ 기업정보) ─────
 function showTab(name) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + name; });
-  if (name === 'chart' && window.drawCharts) drawCharts();  // 그래프 탭이 보일 때 크기에 맞춰 다시 그림
+  if (name === 'chart' && window.ensureChart) ensureChart();  // 고른 종목 그래프가 없으면 받아 옴
+  if (name === 'chart' && window.drawCharts) drawCharts();    // 그래프 탭이 보일 때 크기에 맞춰 다시 그림
+  if (name === 'info' && window.ensureInfo) ensureInfo();
+  hideMenu();
 }
 
 function init() {
   document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-  // 표에서 종목 줄을 누르면 그래프 탭으로 이동
-  document.getElementById('list').addEventListener('click', e => {
+  // 표에서 종목 줄을 짧게 누르면 그래프 탭, 길게 누르면 '그래프/종목정보' 말풍선
+  const list = document.getElementById('list');
+  let pressTimer = null, pressTr = null, pressXY = null, suppressClick = false;
+  const cancelPress = () => {
+    clearTimeout(pressTimer); pressTimer = null;
+    if (pressTr) pressTr.classList.remove('pressing');
+  };
+  list.addEventListener('pointerdown', e => {
+    suppressClick = false;
+    const tr = e.target.closest('tbody tr');
+    if (!tr) return;
+    cancelPress();
+    pressTr = tr; pressXY = [e.clientX, e.clientY];
+    tr.style.setProperty('--press', LONG_PRESS_MS + 'ms');
+    tr.classList.add('pressing');
+    pressTimer = setTimeout(() => {
+      pressTimer = null; tr.classList.remove('pressing');
+      suppressClick = true;  // 손을 뗄 때 생기는 '짧게 누름'은 무시
+      if (navigator.vibrate) navigator.vibrate(20);
+      showMenu(tr.dataset.code, pressXY);
+    }, LONG_PRESS_MS);
+  });
+  list.addEventListener('pointermove', e => {
+    if (pressTimer && Math.hypot(e.clientX - pressXY[0], e.clientY - pressXY[1]) > 10) cancelPress();  // 스크롤하면 취소
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => list.addEventListener(t, () => { if (pressTimer) cancelPress(); }));
+  list.addEventListener('scroll', cancelPress);
+  list.addEventListener('contextmenu', e => e.preventDefault());  // 안드로이드 길게 누름 메뉴 막기
+  list.addEventListener('click', e => {
+    if (suppressClick) { suppressClick = false; return; }
     const tr = e.target.closest('tbody tr');
     if (!tr) return;
     const s = stocks.find(x => x.code === tr.dataset.code);
@@ -225,6 +275,18 @@ function init() {
     }
     openChart(s);
   });
+  // 말풍선 버튼
+  document.querySelectorAll('#pressmenu button').forEach(b => b.addEventListener('click', () => {
+    const s = stocks.find(x => x.code === menuCode);
+    hideMenu();
+    if (!s) return;
+    if (b.dataset.go === 'info') {
+      if (typeof openInfo !== 'function') { setMeta('기업정보 파일(info.js)을 불러오지 못했어요. GitHub에 info.js가 있는지 확인하세요.', true); return; }
+      openInfo(s);
+    } else openChart(s);
+  }));
+  // 말풍선 밖을 누르면 닫기
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#pressmenu')) hideMenu(); }, true);
   ['q', 'sector'].forEach(id => document.getElementById(id).addEventListener('input', render));
   document.getElementById('refresh').addEventListener('click', load);
   // 화면이 켜져 있을 때만 자동으로 새로 받기

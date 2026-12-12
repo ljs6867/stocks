@@ -114,6 +114,7 @@ async function fetchCandles(code, p) {
 let reqNo = 0;
 async function loadChart() {
   if (!curStock) return;
+  loadedKey = curStock.code + period;
   const my = ++reqNo;
   const note = document.getElementById('c-note');
   note.textContent = '그래프 받는 중…'; note.className = 'meta note';
@@ -134,20 +135,30 @@ async function loadChart() {
 }
 
 // 리스트에서 종목을 누르면 불림
-function openChart(s) {
+// 종목 고르기 (그래프·기업정보 탭이 같이 씀)
+function selectStock(s) {
   if (!curStock || curStock.code !== s.code) { curStock = s; series = null; hover = -1; }
   try { localStorage.setItem('lastStock', s.code); } catch {}
   updateChartHeader();
-  showTab('chart');
-  loadChart();
 }
+function openChart(s) {
+  selectStock(s);
+  loadChart();
+  showTab('chart');
+}
+// 그래프 탭을 열었는데 고른 종목·기간 그래프가 아직 없으면 받기
+let loadedKey = '';
+function ensureChart() { if (curStock && loadedKey !== curStock.code + period) loadChart(); }
 
 function updateChartHeader() {
   if (!curStock) return;
   const s = stocks.find(x => x.code === curStock.code) || curStock;  // 새로고침된 시세 반영
   curStock = s;
   document.getElementById('c-name').textContent = s.name;
-  document.getElementById('c-price').innerHTML = `${fmt(s.price)}원 <small>${chgCell(s.chg)}</small>`;
+  const price = `${fmt(s.price)}원 <small>${chgCell(s.chg)}</small>`;
+  document.getElementById('c-price').innerHTML = price;
+  const iname = document.getElementById('i-name');  // 기업정보 탭 머리글도 같이
+  if (iname) { iname.textContent = s.name; document.getElementById('i-price').innerHTML = price; }
   showPos();
 }
 
