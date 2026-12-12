@@ -10,6 +10,7 @@ function ymd(d) {
 }
 
 let stocks = [];
+let listRows = [];  // 리스트에 지금 보이는 종목 순서
 
 // CSV 한 줄을 칸 단위로 나누기 (따옴표로 감싼 값 처리)
 function parseLine(line) {
@@ -129,6 +130,7 @@ function render() {
     return sortDir === 'asc' ? c : -c;
   });
 
+  listRows = rows;  // 그래프 탭 자동 넘김이 이 순서(검색·업종·정렬 반영)를 따라감
   document.getElementById('count').textContent = `${rows.length}개 종목 · 열 제목을 누르면 정렬, 옆으로 밀면 나머지 열`;
   const wrap = document.getElementById('list');
   const keepX = wrap.scrollLeft, keepY = wrap.scrollTop;  // 새로고침해도 보던 위치 유지
@@ -216,7 +218,12 @@ function init() {
     const tr = e.target.closest('tbody tr');
     if (!tr) return;
     const s = stocks.find(x => x.code === tr.dataset.code);
-    if (s) openChart(s);
+    if (!s) return;
+    if (typeof openChart !== 'function') {  // chart.js가 안 올라갔거나 못 받았을 때
+      setMeta('그래프 파일(chart.js)을 불러오지 못했어요. GitHub에 chart.js가 있는지 확인하세요.', true);
+      return;
+    }
+    openChart(s);
   });
   ['q', 'sector'].forEach(id => document.getElementById(id).addEventListener('input', render));
   document.getElementById('refresh').addEventListener('click', load);
