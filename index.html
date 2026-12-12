@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f2a44">
+<title>시총 상위 200</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>한국 주식 시가총액 상위 200</h1>
+  <div class="metarow">
+    <div class="meta" id="meta">불러오는 중…</div>
+    <button id="refresh" type="button">새로고침</button>
+  </div>
+  <div class="controls">
+    <input id="q" type="search" placeholder="종목명 또는 종목코드 검색">
+    <select id="sector"><option value="">전체 업종</option></select>
+  </div>
+  <div class="count" id="count"></div>
+</header>
+<div class="tablewrap" id="list"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

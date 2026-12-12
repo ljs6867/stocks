@@ -1,0 +1,213 @@
+// ─────────────────────────────────────────────
+// app.js : 동작 (시세 받기·검색·정렬·표 그리기)
+// 설정값(LIVE_URL 등)은 config.js에 있습니다.
+// ─────────────────────────────────────────────
+// 날짜를 "2026-12-12(토)" 형태로 바꾸기
+function ymd(d) {
+  const p = n => String(n).padStart(2, '0');
+  const w = '일월화수목금토'[d.getDay()];
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}(${w})`;
+}
+
+let stocks = [];
+
+// CSV 한 줄을 칸 단위로 나누기 (따옴표로 감싼 값 처리)
+function parseLine(line) {
+  const out = []; let cur = ''; let q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { out.push(cur); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+// "45.98%", "1,234", "" 같은 값을 숫자로 바꾸기 (없으면 null)
+function num(v) {
+  if (v == null) return null;
+  v = String(v).replace(/,/g, '').trim();
+  if (v === '') return null;
+  const pct = v.endsWith('%');
+  const n = parseFloat(v);
+  if (isNaN(n)) return null;
+  return pct ? n : n;
+}
+
+function parseCSV(text) {
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim());
+  const head = parseLine(lines[0]).map(h => h.trim());
+  const col = name => head.findIndex(h => h.startsWith(name));
+  const idx = {
+    rank: col('순위'), sector: col('업종'), name: col('종목명'), mcap: col('시가총액'),
+    pbr: col('PBR'), per: col('PER'), fr: col('외국인'), price: col('현재가'),
+    market: col('시장'), code: col('종목코드')
+  };
+  return lines.slice(1).map(l => {
+    const r = parseLine(l);
+    let fr = num(r[idx.fr]);
+    // 시트에서 내려받은 CSV는 0.4598처럼 소수로 나올 수 있어 %로 맞춤
+    if (fr != null && fr <= 1 && !String(r[idx.fr]).includes('%')) fr = fr * 100;
+    return {
+      rank: num(r[idx.rank]), sector: r[idx.sector] || '', name: r[idx.name] || '',
+      mcap: num(r[idx.mcap]), pbr: num(r[idx.pbr]), per: num(r[idx.per]), fr,
+      price: num(r[idx.price]), market: r[idx.market] || '',
+      code: String(r[idx.code] || '').replace(/^'/, '')
+    };
+  });
+}
+
+const fmt = (n, d = 0) => n == null ? '-' : n.toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// 억원 → "1,049조 4,070억" 형태
+function won(eok) {
+  if (eok == null) return '-';
+  const jo = Math.floor(eok / 10000), rest = Math.round(eok % 10000);
+  if (jo === 0) return fmt(rest) + '억';
+  return fmt(jo) + '조' + (rest ? ' ' + fmt(rest) + '억' : '');
+}
+
+// 등락률 칸: 오르면 빨강 ▲, 내리면 파랑 ▼ (한국 증시 표기)
+function chgCell(v) {
+  if (v == null || isNaN(v)) return '-';
+  if (v > 0) return `<span class="up">▲${fmt(v, 2)}</span>`;
+  if (v < 0) return `<span class="neg">▼${fmt(-v, 2)}</span>`;
+  return '0.00';
+}
+
+// 표의 열: 제목, 데이터 키, 종류(text/num), 표시 방법
+// hide:true 인 열은 표에서 가려집니다. 다시 보이게 하려면 hide:true 를 지우세요.
+const COLS = [
+  { label:'순위', key:'rank', type:'num', cls:'c fix1', show:s => s.rank ?? '' },
+  { label:'종목명', key:'name', type:'text', cls:'name fix2', show:s => s.name },
+  { label:'업종', key:'sector', type:'text', cls:'', hide:true, show:s => s.sector },
+  { label:'시가총액(억)', key:'mcap', type:'num', cls:'num', show:s => fmt(s.mcap) },
+  { label:'PBR', key:'pbr', type:'num', cls:'num', show:s => s.pbr == null ? '-' : fmt(s.pbr, 2) },
+  { label:'PER', key:'per', type:'num', cls:'num', show:s => s.per == null ? '-' : (s.per < 0 ? '<span class="neg">적자</span>' : fmt(s.per, 2)) },
+  { label:'현재가(원)', key:'price', type:'num', cls:'num', show:s => fmt(s.price) },
+  { label:'등락률(%)', key:'chg', type:'num', cls:'num', show:s => chgCell(s.chg) },
+  { label:'시장', key:'market', type:'text', cls:'c', hide:true, show:s => s.market },
+  { label:'종목코드', key:'code', type:'text', cls:'c', hide:true, show:s => s.code },
+  { label:'외국인(%)', key:'fr', type:'num', cls:'num', show:s => s.fr == null ? '-' : fmt(s.fr, 2) },
+];
+// 처음 정렬: 시가총액 높은순
+let sortKey = 'mcap', sortDir = 'desc';
+
+function setSort(key) {
+  if (sortKey === key) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  else {
+    sortKey = key;
+    // 숫자 열은 처음 누를 때 큰 값부터, PER·PBR은 낮은 값부터, 글자 열은 가나다순
+    const col = COLS.find(c => c.key === key);
+    sortDir = (col.type === 'text' || key === 'per' || key === 'pbr' || key === 'rank') ? 'asc' : 'desc';
+  }
+  render();
+}
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const sector = document.getElementById('sector').value;
+  const col = COLS.find(c => c.key === sortKey);
+
+  let rows = stocks.filter(s =>
+    (!sector || s.sector === sector) &&
+    (!q || s.name.toLowerCase().includes(q) || String(s.code).includes(q))
+  );
+  rows.sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    // 빈 값(그리고 PER의 적자)은 항상 맨 뒤로
+    const bad = v => v == null || v === '' || (sortKey === 'per' && v <= 0);
+    if (bad(x) && bad(y)) return 0;
+    if (bad(x)) return 1;
+    if (bad(y)) return -1;
+    const c = col.type === 'text' ? String(x).localeCompare(String(y), 'ko') : x - y;
+    return sortDir === 'asc' ? c : -c;
+  });
+
+  document.getElementById('count').textContent = `${rows.length}개 종목 · 열 제목을 누르면 정렬, 옆으로 밀면 나머지 열`;
+  const wrap = document.getElementById('list');
+  const keepX = wrap.scrollLeft, keepY = wrap.scrollTop;  // 새로고침해도 보던 위치 유지
+  if (!rows.length) { wrap.innerHTML = '<div class="empty">조건에 맞는 종목이 없어요</div>'; return; }
+  const cols = COLS.filter(c => !c.hide);  // 가린 열 빼기
+  const head = cols.map(c =>
+    `<th class="${c.cls.includes('fix') ? c.cls.split(' ').filter(x => x.startsWith('fix')).join(' ') : ''}" data-key="${c.key}">${c.label}${
+      c.key === sortKey ? `<span class="arrow">${sortDir === 'asc' ? '▲' : '▼'}</span>` : ''}</th>`).join('');
+  const body = rows.map(s => '<tr>' + cols.map(c => `<td class="${c.cls}">${c.show(s)}</td>`).join('') + '</tr>').join('');
+  wrap.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  wrap.querySelectorAll('th').forEach(th => th.addEventListener('click', () => setSort(th.dataset.key)));
+  wrap.scrollLeft = keepX; wrap.scrollTop = keepY;
+}
+
+function hm(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function setMeta(text, warn) {
+  const el = document.getElementById('meta');
+  el.textContent = text;
+  el.className = 'meta' + (warn ? ' warn' : '');
+}
+
+// 업종 목록을 다시 채우되, 고른 업종은 유지
+function fillSectors() {
+  const sel = document.getElementById('sector');
+  const cur = sel.value;
+  const sectors = [...new Set(stocks.map(s => s.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+  sel.innerHTML = '<option value="">전체 업종</option>' + sectors.map(s => `<option>${s}</option>`).join('');
+  if (sectors.includes(cur)) sel.value = cur;
+}
+
+// 1순위: Supabase를 거쳐 다음 금융 실시간 시세
+async function loadLive() {
+  const res = await fetch(LIVE_URL, { cache: 'no-store' });
+  const j = await res.json();
+  if (!res.ok || !j.items) throw new Error(j.error || res.status);
+  stocks = j.items;
+  const t = new Date(j.fetchedAt);
+  setMeta(`${ymd(t)} ${hm(t)} 시세 · 출처: ${j.source}`);
+}
+
+// 2순위: 실시간 시세를 못 받으면 stocks.csv
+async function loadCSV() {
+  const res = await fetch(DATA_FILE, { cache: 'no-store' });
+  if (!res.ok) throw new Error(res.status);
+  stocks = parseCSV(await res.text());
+  const lm = res.headers.get('Last-Modified');
+  setMeta(`실시간 시세 연결 실패 · 저장된 파일(${lm ? ymd(new Date(lm)) : '날짜 모름'}) 표시 중`, true);
+}
+
+let loading = false;
+async function load() {
+  if (loading) return;
+  loading = true;
+  const btn = document.getElementById('refresh');
+  btn.disabled = true; btn.textContent = '받는 중…';
+  try {
+    await loadLive();
+  } catch (e) {
+    console.warn('실시간 시세 실패:', e);
+    try { await loadCSV(); }
+    catch { if (!stocks.length) setMeta('시세를 불러오지 못했어요. 인터넷 연결과 LIVE_URL 주소를 확인하세요.', true); }
+  }
+  fillSectors();
+  render();
+  btn.disabled = false; btn.textContent = '새로고침';
+  loading = false;
+}
+
+function init() {
+  ['q', 'sector'].forEach(id => document.getElementById(id).addEventListener('input', render));
+  document.getElementById('refresh').addEventListener('click', load);
+  // 화면이 켜져 있을 때만 자동으로 새로 받기
+  setInterval(() => { if (!document.hidden) load(); }, AUTO_REFRESH_SEC * 1000);
+  // 다른 앱에 갔다가 돌아오면 바로 새로 받기
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  load();
+}
+init();

@@ -1,0 +1,40 @@
+/* ─────────────────────────────────────────────
+   style.css : 화면 디자인 (색·글자 크기·표 모양)
+   색은 맨 위 :root 변수만 바꾸면 전체에 반영됩니다.
+   ───────────────────────────────────────────── */
+:root { --bg:#f5f6f8; --card:#fff; --text:#1c1f26; --sub:#6b7280; --line:#e5e7eb; --accent:#1f2a44; --up:#d14343; --down:#2563eb; --head:#eef0f3; --zebra:#fafbfc; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --sub:#9aa1ad; --line:#2a2e36; --accent:#8fb0ff; --head:#23272f; --zebra:#1f2229; }
+}
+* { box-sizing:border-box; }
+html, body { height:100%; }
+body { margin:0; font-family:-apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background:var(--bg); color:var(--text);
+       display:flex; flex-direction:column; height:100dvh; overflow:hidden; }
+header { flex:none; background:var(--bg); padding:12px 12px 8px; border-bottom:1px solid var(--line); }
+h1 { font-size:18px; margin:0 0 2px; }
+.metarow { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+.meta { font-size:12px; color:var(--sub); }
+.meta.warn { color:var(--up); }
+#refresh { flex:none; padding:6px 10px; font-size:13px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); }
+#refresh:disabled { opacity:.5; }
+.controls { display:grid; grid-template-columns:1.4fr 1fr; gap:8px; }
+input, select { width:100%; padding:9px; font-size:15px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); }
+.count { font-size:12px; color:var(--sub); margin-top:6px; }
+
+/* 엑셀 같은 표 */
+.tablewrap { flex:1; overflow:auto; -webkit-overflow-scrolling:touch; background:var(--card); }
+table { border-collapse:separate; border-spacing:0; font-size:13px; font-variant-numeric:tabular-nums; min-width:100%; }
+th, td { padding:7px 8px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); white-space:nowrap; background:var(--card); }
+thead th { position:sticky; top:0; z-index:2; background:var(--head); font-weight:600; text-align:center; cursor:pointer; user-select:none; }
+thead th .arrow { color:var(--accent); font-size:11px; margin-left:2px; }
+tbody tr:nth-child(even) td { background:var(--zebra); }
+td.num { text-align:right; }
+td.c { text-align:center; color:var(--sub); }
+td.name { font-weight:600; }
+/* 순위·종목명은 옆으로 넘겨도 고정 */
+.fix1 { position:sticky; left:0; z-index:1; width:40px; min-width:40px; }
+.fix2 { position:sticky; left:40px; z-index:1; box-shadow:2px 0 0 var(--line); }
+thead .fix1, thead .fix2 { z-index:3; }
+.neg { color:var(--down); }
+.up { color:var(--up); }
+.empty { text-align:center; color:var(--sub); padding:40px 0; }
