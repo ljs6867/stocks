@@ -137,7 +137,7 @@ function render() {
   const head = cols.map(c =>
     `<th class="${c.cls.includes('fix') ? c.cls.split(' ').filter(x => x.startsWith('fix')).join(' ') : ''}" data-key="${c.key}">${c.label}${
       c.key === sortKey ? `<span class="arrow">${sortDir === 'asc' ? '▲' : '▼'}</span>` : ''}</th>`).join('');
-  const body = rows.map(s => '<tr>' + cols.map(c => `<td class="${c.cls}">${c.show(s)}</td>`).join('') + '</tr>').join('');
+  const body = rows.map(s => `<tr data-code="${s.code}">` + cols.map(c => `<td class="${c.cls}">${c.show(s)}</td>`).join('') + '</tr>').join('');
   wrap.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   wrap.querySelectorAll('th').forEach(th => th.addEventListener('click', () => setSort(th.dataset.key)));
   wrap.scrollLeft = keepX; wrap.scrollTop = keepY;
@@ -197,11 +197,27 @@ async function load() {
   }
   fillSectors();
   render();
+  if (window.updateChartHeader) updateChartHeader();
   btn.disabled = false; btn.textContent = '새로고침';
   loading = false;
 }
 
+// ───── 탭 전환 (리스트 ↔ 그래프) ─────
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + name; });
+  if (name === 'chart' && window.drawCharts) drawCharts();  // 그래프 탭이 보일 때 크기에 맞춰 다시 그림
+}
+
 function init() {
+  document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  // 표에서 종목 줄을 누르면 그래프 탭으로 이동
+  document.getElementById('list').addEventListener('click', e => {
+    const tr = e.target.closest('tbody tr');
+    if (!tr) return;
+    const s = stocks.find(x => x.code === tr.dataset.code);
+    if (s) openChart(s);
+  });
   ['q', 'sector'].forEach(id => document.getElementById(id).addEventListener('input', render));
   document.getElementById('refresh').addEventListener('click', load);
   // 화면이 켜져 있을 때만 자동으로 새로 받기

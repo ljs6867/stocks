@@ -9,21 +9,54 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>한국 주식 시가총액 상위 200</h1>
-  <div class="metarow">
-    <div class="meta" id="meta">불러오는 중…</div>
-    <button id="refresh" type="button">새로고침</button>
+<nav class="tabs">
+  <button class="tab on" data-tab="list" type="button">리스트</button>
+  <button class="tab" data-tab="chart" type="button">그래프</button>
+</nav>
+
+<!-- ───── 리스트 탭 ───── -->
+<section class="page" id="page-list">
+  <header>
+    <h1>한국 주식 시가총액 상위 200</h1>
+    <div class="metarow">
+      <div class="meta" id="meta">불러오는 중…</div>
+      <button id="refresh" type="button">새로고침</button>
+    </div>
+    <div class="controls">
+      <input id="q" type="search" placeholder="종목명 또는 종목코드 검색">
+      <select id="sector"><option value="">전체 업종</option></select>
+    </div>
+    <div class="count" id="count"></div>
+  </header>
+  <div class="tablewrap" id="list"></div>
+</section>
+
+<!-- ───── 그래프 탭 ───── -->
+<section class="page" id="page-chart" hidden>
+  <header>
+    <div class="titlerow">
+      <h1 id="c-name">종목을 골라 주세요</h1>
+      <div class="cprice" id="c-price"></div>
+    </div>
+    <div class="meta" id="c-sub">리스트 탭에서 종목을 누르면 여기에 그래프가 나와요</div>
+    <div class="periods" id="periods">
+      <button type="button" data-p="days" class="on">일</button>
+      <button type="button" data-p="weeks">주</button>
+      <button type="button" data-p="months">월</button>
+      <button type="button" data-p="years">년</button>
+    </div>
+  </header>
+  <div class="chartwrap">
+    <div class="info" id="c-info"></div>
+    <canvas id="cv-price" class="cv cv-price"></canvas>
+    <canvas id="cv-rsi" class="cv cv-rsi"></canvas>
+    <canvas id="cv-macd" class="cv cv-macd"></canvas>
+    <div class="meta note" id="c-note"></div>
   </div>
-  <div class="controls">
-    <input id="q" type="search" placeholder="종목명 또는 종목코드 검색">
-    <select id="sector"><option value="">전체 업종</option></select>
-  </div>
-  <div class="count" id="count"></div>
-</header>
-<div class="tablewrap" id="list"></div>
+</section>
 
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="chart.js"></script>
 </body>
 </html>

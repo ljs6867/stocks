@@ -38,3 +38,27 @@ thead .fix1, thead .fix2 { z-index:3; }
 .neg { color:var(--down); }
 .up { color:var(--up); }
 .empty { text-align:center; color:var(--sub); padding:40px 0; }
+
+/* ───── 탭 (리스트 | 그래프) ───── */
+.tabs { flex:none; display:grid; grid-template-columns:1fr 1fr; background:var(--card); border-bottom:1px solid var(--line); padding-top:env(safe-area-inset-top); }
+.tab { padding:11px 0; font-size:15px; font-weight:600; border:0; background:none; color:var(--sub); border-bottom:3px solid transparent; }
+.tab.on { color:var(--accent); border-bottom-color:var(--accent); }
+.page { flex:1; min-height:0; display:flex; flex-direction:column; }
+.page[hidden] { display:none; }
+tbody tr { cursor:pointer; }
+tbody tr:active td { background:var(--head); }
+
+/* ───── 그래프 탭 ───── */
+.titlerow { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.cprice { font-size:17px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.cprice small { font-size:13px; font-weight:600; }
+.periods { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:8px; }
+.periods button { padding:7px 0; font-size:14px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); }
+.periods button.on { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:700; }
+.chartwrap { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; background:var(--card); padding:8px 4px 16px; }
+.info { font-size:12px; line-height:1.6; padding:0 6px 4px; min-height:40px; font-variant-numeric:tabular-nums; }
+.cv { display:block; width:100%; touch-action:pan-y; }
+.cv-price { height:280px; }
+.cv-rsi { height:120px; border-top:1px solid var(--line); }
+.cv-macd { height:140px; border-top:1px solid var(--line); }
+.note { padding:8px 6px 0; }
