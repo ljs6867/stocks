@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────
 // info.js : 기업정보 탭 (포괄손익계산서 · 재무상태표)
-// 시세와 같은 Supabase 함수에 ?fin=종목코드&fs=CFS|OFS 를 붙여 받습니다.
 // 자료: 금융감독원 DART 최근 사업보고서 (3개년), 단위 억원
+// PC에서 update-fin.bat 으로 만든 fin.json 파일(전 종목 한 파일)을 읽습니다.
+// (Supabase 서버는 DART와 보안 연결 방식이 맞지 않아 직접 받지 못함)
 // ─────────────────────────────────────────────
 
 let infoKind = 'income';   // income = 포괄손익계산서, balance = 재무상태표
@@ -35,6 +36,17 @@ function ensureInfo() {
   else renderInfo();
 }
 
+// fin.json 은 처음 한 번만 받아서 계속 씀
+let finPromise = null;
+function finAll() {
+  if (!finPromise) finPromise = fetch('fin.json', { cache: 'no-cache' }).then(r => {
+    if (r.status === 404) throw new Error('NOALL');
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).catch(e => { finPromise = null; throw e; });
+  return finPromise;
+}
+
 let infoReq = 0;
 async function loadInfo() {
   const code = curStock.code, fs = infoFs, key = code + fs, my = ++infoReq;
@@ -45,9 +57,10 @@ async function loadInfo() {
   try {
     let d = infoCache[key];
     if (!d) {
-      const res = await fetch(`${LIVE_URL}?fin=${code}&fs=${fs}`, { cache: 'no-store' });
-      d = await res.json();
-      if (!res.ok || !d.income) throw new Error(d.error || res.status);
+      const all = await finAll();
+      const it = all.items && all.items[code];
+      if (!it || !it[fs]) throw new Error('NOFILE');
+      d = { ...it[fs], updated: all.updated };
       infoCache[key] = d;
     }
     if (my !== infoReq) return;
@@ -58,9 +71,11 @@ async function loadInfo() {
     console.warn('기업정보 실패:', e);
     infoData = null; infoKey = '';
     const msg = String(e.message || e);
-    sub.textContent = msg.includes('DART_API_KEY')
-      ? 'DART 인증키가 아직 없어요. Supabase에 DART_API_KEY를 넣고 함수를 다시 배포하세요.'
-      : `재무제표를 받지 못했어요 (${msg})`;
+    sub.textContent = msg === 'NOALL'
+      ? '재무제표 파일(fin.json)이 없어요. PC에서 update-fin.bat 실행 후 fin.json을 GitHub에 올리세요.'
+      : msg === 'NOFILE'
+        ? '이 종목은 재무제표가 없어요. update-fin.bat을 다시 실행해 fin.json을 새로 올려 보세요.'
+        : `재무제표를 받지 못했어요 (${msg})`;
     sub.className = 'meta warn';
   }
 }
@@ -71,7 +86,7 @@ function renderInfo() {
   const sub = document.getElementById('i-sub');
   const fsName = d.fs === 'CFS' ? '연결' : '별도';
   sub.className = 'meta';
-  sub.textContent = `${d.year}년 사업보고서 · ${fsName}${infoFs === 'CFS' && d.fs === 'OFS' ? '(연결 없음)' : ''} · 단위 억원 · 출처 DART`;
+  sub.textContent = `${d.year}년 사업보고서 · ${fsName}${infoFs === 'CFS' && d.fs === 'OFS' ? '(연결 없음)' : ''} · 억원 · DART${d.updated ? ' · ' + d.updated.slice(2) + ' 받음' : ''}`;
   const rows = infoKind === 'income' ? d.income : d.balance;
   const wrap = document.getElementById('i-table');
   if (!rows.length) { wrap.innerHTML = '<div class="empty">표시할 항목이 없어요</div>'; return; }
