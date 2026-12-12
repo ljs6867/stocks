@@ -35,10 +35,9 @@
 <section class="page" id="page-chart" hidden>
   <header>
     <div class="titlerow">
-      <h1 id="c-name">종목을 골라 주세요</h1>
+      <h1 id="c-name">리스트에서 종목을 눌러 주세요</h1>
       <div class="cprice" id="c-price"></div>
     </div>
-    <div class="meta" id="c-sub">리스트 탭에서 종목을 누르면 여기에 그래프가 나와요</div>
     <div class="periods" id="periods">
       <button type="button" data-p="days" class="on">일</button>
       <button type="button" data-p="weeks">주</button>
@@ -53,6 +52,18 @@
     <canvas id="cv-macd" class="cv cv-macd"></canvas>
     <div class="meta note" id="c-note"></div>
   </div>
+  <footer class="autobar">
+    <div class="autorow">
+      <button type="button" id="a-prev" aria-label="이전 종목">◀</button>
+      <button type="button" id="a-play">▶ 자동 넘김</button>
+      <select id="a-sec" aria-label="넘김 간격">
+        <option value="3">3초</option><option value="5">5초</option><option value="10">10초</option>
+        <option value="15">15초</option><option value="20">20초</option><option value="30">30초</option>
+      </select>
+      <button type="button" id="a-next" aria-label="다음 종목">▶</button>
+      <span class="apos" id="a-pos"></span>
+    </div>
+  </footer>
 </section>
 
 <script src="config.js"></script>

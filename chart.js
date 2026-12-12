@@ -65,18 +65,35 @@ function toYears(c) {
   return out;
 }
 
+// ───── 매수/매도 신호 ─────
+// 가격 그래프: MACD선이 시그널선을 아래→위로 뚫으면 매수(골든크로스), 위→아래로 뚫으면 매도(데드크로스)
+// RSI 그래프: RSI가 30 아래에서 위로 올라오면 매수, 70 위에서 아래로 내려오면 매도
+const RSI_BUY = 30, RSI_SELL = 70;
+function signals(m, r) {
+  const price = [], rsiSig = [];
+  for (let i = 1; i < m.line.length; i++) {
+    const a = m.line[i - 1], b = m.line[i], sa = m.signal[i - 1], sb = m.signal[i];
+    price.push(a == null || sa == null ? 0 : (a <= sa && b > sb) ? 1 : (a >= sa && b < sb) ? -1 : 0);
+    const ra = r[i - 1], rb = r[i];
+    rsiSig.push(ra == null || rb == null ? 0 : (ra < RSI_BUY && rb >= RSI_BUY) ? 1 : (ra > RSI_SELL && rb <= RSI_SELL) ? -1 : 0);
+  }
+  return { price: [0, ...price], rsi: [0, ...rsiSig] };  // 1 = 매수, -1 = 매도, 0 = 없음
+}
+
 function build(candles) {
   const close = candles.map(x => x.c);
   const all = {
     c: candles, rsi: rsi(close, RSI_N), macd: macd(close),
     ma: MAS.map(m => sma(close, m.n)),
   };
+  all.sig = signals(all.macd, all.rsi);
   const from = Math.max(0, candles.length - SHOW[period]);
   const cut = a => a.slice(from);
   return {
     c: cut(all.c), rsi: cut(all.rsi),
     macd: { line: cut(all.macd.line), signal: cut(all.macd.signal), hist: cut(all.macd.hist) },
     ma: all.ma.map(cut),
+    sig: { price: cut(all.sig.price), rsi: cut(all.sig.rsi) },
   };
 }
 
@@ -105,7 +122,7 @@ async function loadChart() {
     if (my !== reqNo) return;  // 그 사이 다른 종목·기간을 눌렀으면 버림
     if (!c.length) throw new Error('데이터 없음');
     series = build(c); hover = -1;
-    note.textContent = `${{ days: '일봉', weeks: '주봉', months: '월봉', years: '년봉' }[period]} ${series.c.length}개 · 이동평균 ${MAS.map(m => m.n).join('/')} · RSI(${RSI_N}) · MACD(${MACD_FAST},${MACD_SLOW},${MACD_SIG}) · 출처: 다음 금융`;
+    note.innerHTML = `${{ days: '일봉', weeks: '주봉', months: '월봉', years: '년봉' }[period]} ${series.c.length}개 · <span class="up">▲매수</span> <span class="neg">▼매도</span>(MACD·RSI 기준, 참고용) · 다음 금융`;
   } catch (e) {
     if (my !== reqNo) return;
     console.warn('그래프 실패:', e);
@@ -130,8 +147,8 @@ function updateChartHeader() {
   const s = stocks.find(x => x.code === curStock.code) || curStock;  // 새로고침된 시세 반영
   curStock = s;
   document.getElementById('c-name').textContent = s.name;
-  document.getElementById('c-sub').textContent = [s.code, s.market, s.sector].filter(Boolean).join(' · ');
   document.getElementById('c-price').innerHTML = `${fmt(s.price)}원 <small>${chgCell(s.chg)}</small>`;
+  showPos();
 }
 
 // ───── 그리기 ─────
@@ -183,6 +200,16 @@ function line(g, vals, n, w, Y, color, width = 1.2) {
   g.stroke();
 }
 
+// 화살표: 매수는 빨강 ▲(아래에서 위를 가리킴), 매도는 파랑 ▼(위에서 아래를 가리킴)
+function arrow(g, x, y, up, color) {
+  const s = 6;
+  g.fillStyle = color; g.strokeStyle = css('--card'); g.lineWidth = 1.5;
+  g.beginPath();
+  if (up) { g.moveTo(x, y); g.lineTo(x - s, y + s * 1.6); g.lineTo(x + s, y + s * 1.6); }
+  else { g.moveTo(x, y); g.lineTo(x - s, y - s * 1.6); g.lineTo(x + s, y - s * 1.6); }
+  g.closePath(); g.stroke(); g.fill();
+}
+
 function crossX(g, idx, n, w, h, color) {
   if (hover < 0) return;
   const x = Math.round(xAt(idx, n, w)) + .5;
@@ -198,10 +225,10 @@ function dateLabel(d) {
 
 function drawPrice(cv, S, idx) {
   const { g, w, h } = prep(cv);
-  const top = 10, bottom = h - 20, n = S.c.length;
+  const top = 24, bottom = h - 34, n = S.c.length;  // 위아래는 화살표 자리
   const vals = S.c.flatMap(x => [x.h, x.l]).concat(S.ma.flat().filter(v => v != null));
   let min = Math.min(...vals), max = Math.max(...vals);
-  const pad = (max - min) * 0.05 || max * 0.01; min -= pad; max += pad;
+  const pad = (max - min) * 0.03 || max * 0.01; min -= pad; max += pad;
   const Y = v => bottom - (v - min) / (max - min) * (bottom - top);
   gridY(g, w, top, bottom, min, max, 4, css('--line'), css('--sub'), Y(S.c[n - 1].c));
 
@@ -221,6 +248,14 @@ function drawPrice(cv, S, idx) {
   });
   MAS.forEach((m, k) => line(g, S.ma[k], n, w, Y, m.color, 1.1));
 
+  // 매수/매도 화살표 (MACD 교차)
+  S.sig.price.forEach((v, i) => {
+    if (!v) return;
+    const x = xAt(i, n, w), c = S.c[i];
+    if (v > 0) arrow(g, x, Y(c.l) + 4, true, css('--up'));
+    else arrow(g, x, Y(c.h) - 4, false, css('--down'));
+  });
+
   // 마지막 종가 표시
   const last = S.c[n - 1], ly = Y(last.c);
   g.fillStyle = last.c >= last.o ? css('--up') : css('--down');
@@ -232,20 +267,26 @@ function drawPrice(cv, S, idx) {
 
 function drawRSI(cv, S, idx) {
   const { g, w, h } = prep(cv);
-  const top = 18, bottom = h - 6, n = S.c.length;
-  const Y = v => bottom - v / 100 * (bottom - top);
+  const top = 22, bottom = h - 4, n = S.c.length;
+  const Y = v => bottom - (v + 10) / 120 * (bottom - top);  // 0~100 위아래로 화살표 여유
   // 30~70 구간 옅게 칠하기
   g.fillStyle = css('--zebra'); g.fillRect(PAD_L, Y(70), w - PAD_L - PAD_R, Y(30) - Y(70));
   g.strokeStyle = css('--line'); g.fillStyle = css('--sub'); g.textAlign = 'left'; g.lineWidth = 1;
   [30, 50, 70].forEach(v => {
     g.setLineDash(v === 50 ? [2, 3] : []);
     g.beginPath(); g.moveTo(PAD_L, Math.round(Y(v)) + .5); g.lineTo(w - PAD_R, Math.round(Y(v)) + .5); g.stroke();
-    g.fillText(v, w - PAD_R + 4, Y(v));
+    if (v !== 50) g.fillText(v, w - PAD_R + 4, Y(v));  // 좁은 화면에서 숫자가 겹치지 않게 50은 선만
   });
   g.setLineDash([]);
   g.strokeStyle = css('--up'); g.beginPath(); g.moveTo(PAD_L, Y(70)); g.lineTo(w - PAD_R, Y(70)); g.stroke();
   g.strokeStyle = css('--down'); g.beginPath(); g.moveTo(PAD_L, Y(30)); g.lineTo(w - PAD_R, Y(30)); g.stroke();
   line(g, S.rsi, n, w, Y, css('--accent'), 1.5);
+  S.sig.rsi.forEach((v, i) => {
+    if (!v) return;
+    const x = xAt(i, n, w), y = Y(S.rsi[i]);
+    if (v > 0) arrow(g, x, y + 3, true, css('--up'));
+    else arrow(g, x, y - 3, false, css('--down'));
+  });
   const v = S.rsi[idx];
   g.fillStyle = css('--text'); g.textAlign = 'left';
   g.fillText(`RSI(${RSI_N})  ${v == null ? '-' : v.toFixed(1)}${v >= 70 ? '  과매수' : v != null && v <= 30 ? '  과매도' : ''}`, PAD_L + 2, 9);
@@ -278,13 +319,17 @@ function drawMACD(cv, S, idx) {
 }
 
 // 그래프 위 한 줄 정보: 짚은 봉(없으면 마지막 봉)의 시고저종·거래량
+function sigText(v, what) {
+  if (!v) return '';
+  return v > 0 ? ` <span class="sig up">▲${what} 매수</span>` : ` <span class="sig neg">▼${what} 매도</span>`;
+}
 function drawInfo(S, idx) {
   const el = document.getElementById('c-info');
   const x = S.c[idx], prev = S.c[idx - 1];
   const ch = prev ? (x.c - prev.c) / prev.c * 100 : null;
   el.innerHTML = `<b>${x.date}</b> 시 ${fmt(x.o)} 고 ${fmt(x.h)} 저 ${fmt(x.l)} 종 <b>${fmt(x.c)}</b> ${chgCell(ch)}`
-    + ` · 거래량 ${fmt(x.v)}<br>`
-    + MAS.map((m, k) => `<span style="color:${m.color}">━</span> ${m.n}${period === 'days' ? '일' : '봉'} ${S.ma[k][idx] == null ? '-' : fmt(S.ma[k][idx])}`).join('  ');
+    + ` · 거래량 ${fmt(x.v)}`
+    + sigText(S.sig.price[idx], 'MACD') + sigText(S.sig.rsi[idx], 'RSI');
 }
 
 function drawCharts() {
@@ -297,6 +342,33 @@ function drawCharts() {
   drawRSI(cvs[1], series, idx);
   drawMACD(cvs[2], series, idx);
   drawInfo(series, idx);
+}
+
+// ───── 자동 넘김 (리스트 순서대로 다음 종목) ─────
+let autoTimer = null;
+function curPos() { return curStock ? listRows.findIndex(x => x.code === curStock.code) : -1; }
+function step(d) {
+  if (!listRows.length) return;
+  const i = curPos();
+  const ni = i < 0 ? 0 : (i + d + listRows.length) % listRows.length;
+  openChart(listRows[ni]);
+}
+function showPos() {
+  const i = curPos();
+  document.getElementById('a-pos').textContent = i < 0 ? '' : `${i + 1} / ${listRows.length}`;
+}
+function setAuto(on) {
+  clearInterval(autoTimer); autoTimer = null;
+  const btn = document.getElementById('a-play');
+  if (on) {
+    const sec = Number(document.getElementById('a-sec').value);
+    // 그래프 탭이 보이고 화면이 켜져 있을 때만 넘김
+    autoTimer = setInterval(() => {
+      if (!document.getElementById('page-chart').hidden && !document.hidden) step(1);
+    }, sec * 1000);
+  }
+  btn.textContent = on ? '■ 멈춤' : '▶ 자동 넘김';
+  btn.classList.toggle('on', on);
 }
 
 // ───── 손가락으로 짚기 (가로로 밀면 그 날 값 표시, 세로로 밀면 화면 스크롤) ─────
@@ -321,6 +393,19 @@ function initChart() {
     cv.addEventListener('dblclick', () => { hover = -1; drawCharts(); });
   });
   window.addEventListener('resize', drawCharts);
+  // 자동 넘김 버튼·간격 (고른 간격은 기억)
+  const sec = document.getElementById('a-sec');
+  try { const v = localStorage.getItem('autoSec'); if (v) sec.value = v; } catch {}
+  sec.addEventListener('change', () => {
+    try { localStorage.setItem('autoSec', sec.value); } catch {}
+    if (autoTimer) setAuto(true);  // 켜져 있으면 새 간격으로 다시 시작
+  });
+  document.getElementById('a-play').addEventListener('click', () => {
+    if (!curStock && listRows.length) openChart(listRows[0]);
+    setAuto(!autoTimer);
+  });
+  document.getElementById('a-prev').addEventListener('click', () => step(-1));
+  document.getElementById('a-next').addEventListener('click', () => step(1));
   // 지난번에 보던 종목 기억해 두기 (리스트가 다 받아지면 그래프 탭에 미리 채움)
   let last = null;
   try { last = localStorage.getItem('lastStock'); } catch {}
