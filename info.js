@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────
 // info.js : 기업정보 탭 (포괄손익계산서 · 재무상태표)
-// 자료: 금융감독원 DART 최근 사업보고서 (3개년), 단위 억원
+// 자료: 금융감독원 DART 최근 사업보고서 (3개년) + 최근 분기 누적, 단위 억원
 // PC에서 update-fin.bat 으로 만든 fin.json 파일(전 종목 한 파일)을 읽습니다.
 // (Supabase 서버는 DART와 보안 연결 방식이 맞지 않아 직접 받지 못함)
 // ─────────────────────────────────────────────
@@ -16,7 +16,7 @@ const KEY_ROWS = /^(매출액|수익\(매출액\)|영업수익|영업이익|영�
 
 // 원 → 억원
 function eok(v) {
-  if (v == null) return '-';
+  if (v == null) return '-';  // 주당이익 같은 '원' 단위 항목은 renderInfo에서 따로 처리
   const n = v / 1e8;
   const t = Math.abs(n) < 10 && n !== 0 ? fmt(n, 1) : fmt(Math.round(n));
   return n < 0 ? `<span class="neg">${t}</span>` : t;
@@ -86,18 +86,20 @@ function renderInfo() {
   const sub = document.getElementById('i-sub');
   const fsName = d.fs === 'CFS' ? '연결' : '별도';
   sub.className = 'meta';
-  sub.textContent = `${d.year}년 사업보고서 · ${fsName}${infoFs === 'CFS' && d.fs === 'OFS' ? '(연결 없음)' : ''} · 억원 · DART${d.updated ? ' · ' + d.updated.slice(2) + ' 받음' : ''}`;
-  const rows = infoKind === 'income' ? d.income : d.balance;
+  const qc = d.cols && d.cols[0];
+  sub.textContent = `${d.year}년 사업보고서${qc ? ' + ' + qc.replace('.', ' ') + ' 누적' : ''} · ${fsName}${infoFs === 'CFS' && d.fs === 'OFS' ? '(연결 없음)' : ''} · 억원 · DART${d.updated ? ' · ' + d.updated.slice(2) + ' 받음' : ''}`;
+  const rows = (infoKind === 'income' ? d.income : d.balance).flat();  // 예전 파일의 겹친 목록도 펼침
   const wrap = document.getElementById('i-table');
   if (!rows.length) { wrap.innerHTML = '<div class="empty">표시할 항목이 없어요</div>'; return; }
-  const head = `<tr><th class="fix1 fin-name">항목</th>${d.years.map(y => `<th>${y}</th>`).join('')}<th>전년비</th></tr>`;
-  const body = rows.map(r => {
-    const [a, b] = r.v;
-    const yoy = a != null && b != null && b !== 0 ? (a - b) / Math.abs(b) * 100 : null;
-    return `<tr class="${KEY_ROWS.test(r.name) ? 'key' : ''}"><td class="fix1 fin-name">${r.name}</td>`
-      + r.v.map(v => `<td class="num">${eok(v)}</td>`).join('')
-      + `<td class="num">${yoy == null ? '-' : chgCell(yoy)}</td></tr>`;
-  }).join('');
+  // 열: [최근 분기 누적, 사업연도 3개] — 분기 자료가 없으면 그 열은 뺌
+  const cols = d.cols || d.years.map(String);
+  const show = cols.map((c, i) => c == null ? -1 : i).filter(i => i >= 0);
+  const label = c => /Q$/.test(c) ? `${c.slice(2, 4)}.${c.slice(-2)}<br><small>누적</small>` : c;
+  const head = `<tr><th class="fix1 fin-name">항목</th>${show.map(i => `<th class="${/Q$/.test(cols[i]) ? 'qcol' : ''}">${label(cols[i])}</th>`).join('')}</tr>`;
+  const body = rows.map(r =>
+    `<tr class="${KEY_ROWS.test(r.name) ? 'key' : ''}"><td class="fix1 fin-name">${r.name}</td>`
+    + show.map(i => `<td class="num${/Q$/.test(cols[i]) ? ' qcol' : ''}">${/주당/.test(r.name) && r.v[i] != null ? fmt(r.v[i]) + '원' : eok(r.v[i])}</td>`).join('') + '</tr>'
+  ).join('');
   wrap.innerHTML = `<table class="fin"><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 
