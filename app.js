@@ -87,7 +87,7 @@ function chgCell(v) {
 const COLS = [
   { label:'순위', key:'rank', type:'num', cls:'c fix1', show:s => s.rank ?? '' },
   { label:'종목명', key:'name', type:'text', cls:'name fix2', show:s => s.name },
-  { label:'등락률(%)', key:'chg', type:'num', cls:'num', show:s => chgCell(s.chg) },
+  { label:'등락률', key:'chg', type:'num', cls:'num chg', show:s => chgCell(s.chg) },
   { label:'현재가(원)', key:'price', type:'num', cls:'num', show:s => fmt(s.price) },
   { label:'PER', key:'per', type:'num', cls:'num', show:s => s.per == null ? '-' : (s.per < 0 ? '<span class="neg">적자</span>' : fmt(s.per, 2)) },
   { label:'PBR', key:'pbr', type:'num', cls:'num', show:s => s.pbr == null ? '-' : fmt(s.pbr, 2) },
@@ -138,7 +138,7 @@ function render() {
   if (!rows.length) { wrap.innerHTML = '<div class="empty">조건에 맞는 종목이 없어요</div>'; return; }
   const cols = COLS.filter(c => !c.hide);  // 가린 열 빼기
   const head = cols.map(c =>
-    `<th class="${c.cls.includes('fix') ? c.cls.split(' ').filter(x => x.startsWith('fix')).join(' ') : ''}" data-key="${c.key}">${c.label}${
+    `<th class="${c.cls.split(' ').filter(x => x.startsWith('fix') || x === 'chg').join(' ')}" data-key="${c.key}">${c.label}${
       c.key === sortKey ? `<span class="arrow">${sortDir === 'asc' ? '▲' : '▼'}</span>` : ''}</th>`).join('');
   const body = rows.map(s => `<tr data-code="${s.code}">` + cols.map(c => `<td class="${c.cls}">${c.show(s)}</td>`).join('') + '</tr>').join('');
   wrap.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
