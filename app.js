@@ -10,7 +10,20 @@ function ymd(d) {
 }
 
 let stocks = [];
-let listRows = [];  // 리스트에 지금 보이는 종목 순서
+let listRows = [];  // 그래프 탭 자동 넘김이 따라갈 종목 순서 (그래프를 연 탭의 순서)
+let allRows = [], favRows = [];  // 리스트 탭 / 관심종목 탭에 지금 보이는 순서
+
+// ───── 관심종목 (이 휴대폰 브라우저에 저장) ─────
+const FAV_KEY = 'jamesStock.favs';
+let favs = new Set();
+try { favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || '[]')); } catch { favs = new Set(); }
+function saveFavs() { try { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); } catch {} }
+function toggleFav(code) {
+  if (favs.has(code)) favs.delete(code); else favs.add(code);
+  saveFavs();
+  if (navigator.vibrate) navigator.vibrate(10);
+  render();
+}
 
 // CSV 한 줄을 칸 단위로 나누기 (따옴표로 감싼 값 처리)
 function parseLine(line) {
@@ -85,7 +98,7 @@ function chgCell(v) {
 // hide:true 인 열은 표에서 가려집니다. 다시 보이게 하려면 hide:true 를 지우세요.
 // 표에 보이는 순서 = 아래 줄 순서 (순위-종목명-등락률-현재가-PER-PBR-시가총액-외국인)
 const COLS = [
-  { label:'순위', key:'rank', type:'num', cls:'c fix1', show:s => s.rank ?? '' },
+  { label:'순위', key:'rank', type:'num', cls:'c fix1 rank', show:s => s.rank ?? '' },
   { label:'종목명', key:'name', type:'text', cls:'name fix2', show:s => s.name },
   { label:'등락률', key:'chg', type:'num', cls:'num chg', show:s => chgCell(s.chg) },
   { label:'현재가(원)', key:'price', type:'num', cls:'num', show:s => fmt(s.price) },
@@ -111,18 +124,11 @@ function setSort(key) {
   render();
 }
 
-function render() {
-  const q = document.getElementById('q').value.trim().toLowerCase();
-  const sector = document.getElementById('sector').value;
+// 정렬 (빈 값과 PER 적자는 항상 맨 뒤)
+function sortRows(rows) {
   const col = COLS.find(c => c.key === sortKey);
-
-  let rows = stocks.filter(s =>
-    (!sector || s.sector === sector) &&
-    (!q || s.name.toLowerCase().includes(q) || String(s.code).includes(q))
-  );
-  rows.sort((a, b) => {
+  return rows.sort((a, b) => {
     const x = a[sortKey], y = b[sortKey];
-    // 빈 값(그리고 PER의 적자)은 항상 맨 뒤로
     const bad = v => v == null || v === '' || (sortKey === 'per' && v <= 0);
     if (bad(x) && bad(y)) return 0;
     if (bad(x)) return 1;
@@ -130,20 +136,42 @@ function render() {
     const c = col.type === 'text' ? String(x).localeCompare(String(y), 'ko') : x - y;
     return sortDir === 'asc' ? c : -c;
   });
+}
 
-  listRows = rows;  // 그래프 탭 자동 넘김이 이 순서(검색·업종·정렬 반영)를 따라감
-  document.getElementById('count').textContent = `${rows.length}개 종목 · 열 제목을 누르면 정렬, 옆으로 밀면 나머지 열`;
-  const wrap = document.getElementById('list');
+// 표 하나 그리기 (리스트 탭·관심종목 탭 공용)
+function drawTable(wrap, rows, emptyMsg) {
   const keepX = wrap.scrollLeft, keepY = wrap.scrollTop;  // 새로고침해도 보던 위치 유지
-  if (!rows.length) { wrap.innerHTML = '<div class="empty">조건에 맞는 종목이 없어요</div>'; return; }
+  if (!rows.length) { wrap.innerHTML = `<div class="empty">${emptyMsg}</div>`; return; }
   const cols = COLS.filter(c => !c.hide);  // 가린 열 빼기
   const head = cols.map(c =>
     `<th class="${c.cls.split(' ').filter(x => x.startsWith('fix') || x === 'chg').join(' ')}" data-key="${c.key}">${c.label}${
       c.key === sortKey ? `<span class="arrow">${sortDir === 'asc' ? '▲' : '▼'}</span>` : ''}</th>`).join('');
-  const body = rows.map(s => `<tr data-code="${s.code}">` + cols.map(c => `<td class="${c.cls}">${c.show(s)}</td>`).join('') + '</tr>').join('');
+  const body = rows.map(s => `<tr data-code="${s.code}">` + cols.map(c =>
+    `<td class="${c.cls}${c.key === 'rank' && favs.has(s.code) ? ' fav' : ''}">${c.show(s)}</td>`).join('') + '</tr>').join('');
   wrap.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   wrap.querySelectorAll('th').forEach(th => th.addEventListener('click', () => setSort(th.dataset.key)));
   wrap.scrollLeft = keepX; wrap.scrollTop = keepY;
+}
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const sector = document.getElementById('sector').value;
+
+  allRows = sortRows(stocks.filter(s =>
+    (!sector || s.sector === sector) &&
+    (!q || s.name.toLowerCase().includes(q) || String(s.code).includes(q))
+  ));
+  favRows = sortRows(stocks.filter(s => favs.has(s.code)));
+  if (!listRows.length || listSrc === 'list') listRows = allRows; else listRows = favRows;
+
+  document.getElementById('count').textContent = `${allRows.length}개 종목 · 순위 숫자를 누르면 관심종목 추가/해제`;
+  drawTable(document.getElementById('list'), allRows, '조건에 맞는 종목이 없어요');
+
+  const missing = [...favs].filter(c => !stocks.some(s => s.code === c)).length;
+  document.getElementById('f-count').textContent = favs.size
+    ? `${favRows.length}개 종목${missing && stocks.length ? ` (시총 200위 밖으로 빠진 ${missing}개는 숨김)` : ''} · 리스트 탭에서 순위 숫자를 다시 누르면 해제`
+    : '';
+  drawTable(document.getElementById('fav'), favRows, '관심종목이 없어요<br><small>리스트 탭에서 종목의 순위 숫자를 누르면 여기에 추가돼요</small>');
 }
 
 function hm(d) {
@@ -152,9 +180,11 @@ function hm(d) {
 }
 
 function setMeta(text, warn) {
-  const el = document.getElementById('meta');
-  el.textContent = text;
-  el.className = 'meta' + (warn ? ' warn' : '');
+  ['meta', 'f-meta'].forEach(id => {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.className = 'meta' + (warn ? ' warn' : '');
+  });
 }
 
 // 업종 목록을 다시 채우되, 고른 업종은 유지
@@ -189,8 +219,8 @@ let loading = false;
 async function load() {
   if (loading) return;
   loading = true;
-  const btn = document.getElementById('refresh');
-  btn.disabled = true; btn.textContent = '받는 중…';
+  const btns = ['refresh', 'f-refresh'].map(id => document.getElementById(id));
+  btns.forEach(b => { b.disabled = true; b.textContent = '받는 중…'; });
   try {
     await loadLive();
   } catch (e) {
@@ -201,7 +231,7 @@ async function load() {
   fillSectors();
   render();
   if (window.updateChartHeader) updateChartHeader();
-  btn.disabled = false; btn.textContent = '새로고침';
+  btns.forEach(b => { b.disabled = false; b.textContent = '새로고침'; });
   loading = false;
 }
 
@@ -222,9 +252,10 @@ function showMenu(code, [x, y]) {
   m.classList.toggle('below', above <= 8);
   m.style.setProperty('--tip', (x - left) + 'px');  // 말풍선 꼬리 위치
 }
+let menuSrc = 'list';
 function hideMenu() { document.getElementById('pressmenu').hidden = true; menuCode = null; }
 
-// ───── 탭 전환 (리스트 ↔ 그래프 ↔ 기업정보) ─────
+// ───── 탭 전환 (관심종목 ↔ 리스트 ↔ 그래프 ↔ 기업정보) ─────
 function showTab(name) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== 'page-' + name; });
@@ -234,10 +265,11 @@ function showTab(name) {
   hideMenu();
 }
 
-function init() {
-  document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-  // 표에서 종목 줄을 짧게 누르면 그래프 탭, 길게 누르면 '그래프/종목정보' 말풍선
-  const list = document.getElementById('list');
+// 그래프 자동 넘김이 어느 탭의 순서를 따를지
+let listSrc = 'list';
+function useRowsOf(src) { listSrc = src; listRows = src === 'fav' ? favRows : allRows; }
+
+function bindTable(list, src) {
   let pressTimer = null, pressTr = null, pressXY = null, suppressClick = false;
   const cancelPress = () => {
     clearTimeout(pressTimer); pressTimer = null;
@@ -255,6 +287,7 @@ function init() {
       pressTimer = null; tr.classList.remove('pressing');
       suppressClick = true;  // 손을 뗄 때 생기는 '짧게 누름'은 무시
       if (navigator.vibrate) navigator.vibrate(20);
+      menuSrc = src;
       showMenu(tr.dataset.code, pressXY);
     }, LONG_PRESS_MS);
   });
@@ -268,18 +301,27 @@ function init() {
     if (suppressClick) { suppressClick = false; return; }
     const tr = e.target.closest('tbody tr');
     if (!tr) return;
+    if (e.target.closest('td.rank')) { toggleFav(tr.dataset.code); return; }  // 순위 칸 = 관심종목 별표
     const s = stocks.find(x => x.code === tr.dataset.code);
     if (!s) return;
     if (typeof openChart !== 'function') {  // chart.js가 안 올라갔거나 못 받았을 때
       setMeta('그래프 파일(chart.js)을 불러오지 못했어요. GitHub에 chart.js가 있는지 확인하세요.', true);
       return;
     }
+    useRowsOf(src);
     openChart(s);
   });
+}
+
+function init() {
+  document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  // 표에서 종목 줄을 짧게 누르면 그래프 탭, 길게 누르면 '그래프/종목정보' 말풍선, 순위 숫자를 누르면 관심종목 추가/해제
+  ['list', 'fav'].forEach(id => bindTable(document.getElementById(id), id));
   // 말풍선 버튼
   document.querySelectorAll('#pressmenu button').forEach(b => b.addEventListener('click', () => {
     const s = stocks.find(x => x.code === menuCode);
     hideMenu();
+    useRowsOf(menuSrc);
     if (!s) return;
     if (b.dataset.go === 'info') {
       if (typeof openInfo !== 'function') { setMeta('기업정보 파일(info.js)을 불러오지 못했어요. GitHub에 info.js가 있는지 확인하세요.', true); return; }
@@ -289,7 +331,7 @@ function init() {
   // 말풍선 밖을 누르면 닫기
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#pressmenu')) hideMenu(); }, true);
   ['q', 'sector'].forEach(id => document.getElementById(id).addEventListener('input', render));
-  document.getElementById('refresh').addEventListener('click', load);
+  ['refresh', 'f-refresh'].forEach(id => document.getElementById(id).addEventListener('click', load));
   // 화면이 켜져 있을 때만 자동으로 새로 받기
   setInterval(() => { if (!document.hidden) load(); }, AUTO_REFRESH_SEC * 1000);
   // 다른 앱에 갔다가 돌아오면 바로 새로 받기

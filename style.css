@@ -15,8 +15,8 @@ h1 { font-size:18px; margin:0 0 2px; }
 .metarow { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
 .meta { font-size:12px; color:var(--sub); }
 .meta.warn { color:var(--up); }
-#refresh { flex:none; padding:6px 10px; font-size:13px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); }
-#refresh:disabled { opacity:.5; }
+#refresh, .refresh { flex:none; padding:6px 10px; font-size:13px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); }
+#refresh:disabled, .refresh:disabled { opacity:.5; }
 .controls { display:grid; grid-template-columns:1.4fr 1fr; gap:8px; }
 input, select { width:100%; padding:9px; font-size:15px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); }
 .count { font-size:12px; color:var(--sub); margin-top:6px; }
@@ -79,12 +79,19 @@ tbody tr:active td { background:var(--head); }
 .apos { font-size:12px; color:var(--sub); min-width:56px; text-align:right; font-variant-numeric:tabular-nums; }
 .sig { font-weight:700; }
 
-/* ───── 탭 3개 ───── */
-.tabs { grid-template-columns:1fr 1fr 1fr; }
+/* ───── 탭 4개 (관심종목 | 리스트 | 그래프 | 기업정보) ───── */
+.tabs { grid-template-columns:repeat(4, 1fr); }
+.tab { font-size:14px; }
+
+/* ───── 관심종목: 리스트의 순위 숫자를 굵은 노란 글씨로 ───── */
+:root { --fav:#e6a700; }
+@media (prefers-color-scheme: dark) { :root { --fav:#ffd43b; } }
+td.rank.fav { color:var(--fav); font-weight:800; }
+.empty small { display:block; margin-top:6px; font-size:12px; }
 
 /* ───── 길게 누르기 ───── */
-#list { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
-#list tbody tr.pressing td { background:var(--head); transition:background var(--press, 2s) linear; }
+#list, #fav { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+#list tbody tr.pressing td, #fav tbody tr.pressing td { background:var(--head); transition:background var(--press, 2s) linear; }
 .pressmenu { position:fixed; z-index:50; min-width:180px; background:var(--card); color:var(--text); border:1px solid var(--line);
              border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.25); padding:8px; display:flex; flex-direction:column; gap:6px; }
 .pressmenu[hidden] { display:none; }

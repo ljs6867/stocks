@@ -7,14 +7,28 @@
 <meta name="theme-color" content="#1f2a44">
 <!-- 파일을 고친 뒤 GitHub에 올릴 때 위아래 ?v= 뒤 글자를 바꾸면 휴대폰이 예전 파일을 쓰지 않고 새로 받아요 -->
 <title>시총 상위 200</title>
-<link rel="stylesheet" href="style.css?v=20261213b">
+<link rel="stylesheet" href="style.css?v=20261213c">
 </head>
 <body>
 <nav class="tabs">
+  <button class="tab" data-tab="fav" type="button">관심종목</button>
   <button class="tab on" data-tab="list" type="button">리스트</button>
   <button class="tab" data-tab="chart" type="button">그래프</button>
   <button class="tab" data-tab="info" type="button">기업정보</button>
 </nav>
+
+<!-- ───── 관심종목 탭 (리스트 탭에서 순위 숫자를 눌러 추가/해제) ───── -->
+<section class="page" id="page-fav" hidden>
+  <header>
+    <!-- <h1>관심종목</h1> -->
+    <div class="metarow">
+      <div class="meta" id="f-meta">불러오는 중…</div>
+      <button id="f-refresh" class="refresh" type="button">새로고침</button>
+    </div>
+    <div class="count" id="f-count"></div>
+  </header>
+  <div class="tablewrap" id="fav"></div>
+</section>
 
 <!-- ───── 리스트 탭 ───── -->
 <section class="page" id="page-list">
@@ -22,7 +36,7 @@
     <!-- <h1>한국 주식 시가총액 상위 200</h1> -->
     <div class="metarow">
       <div class="meta" id="meta">불러오는 중…</div>
-      <button id="refresh" type="button">새로고침</button>
+      <button id="refresh" class="refresh" type="button">새로고침</button>
     </div>
     <div class="controls">
       <input id="q" type="search" placeholder="종목명 또는 종목코드 검색">
@@ -97,9 +111,9 @@
   <button type="button" data-go="info">종목정보</button>
 </div>
 
-<script src="config.js?v=20261213b"></script>
-<script src="app.js?v=20261213b"></script>
-<script src="chart.js?v=20261213b"></script>
-<script src="info.js?v=20261213b"></script>
+<script src="config.js?v=20261213c"></script>
+<script src="app.js?v=20261213c"></script>
+<script src="chart.js?v=20261213c"></script>
+<script src="info.js?v=20261213c"></script>
 </body>
 </html>
