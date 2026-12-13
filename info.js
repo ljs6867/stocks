@@ -216,7 +216,7 @@ function renderInfo() {
   // 열: [최근 분기 누적, 사업연도 3개] — 분기 자료가 없으면 그 열은 뺌
   const cols = d.cols || d.years.map(String);
   const show = cols.map((c, i) => c == null ? -1 : i).filter(i => i >= 0);
-  const label = c => /Q$/.test(c) ? `${c.slice(2, 4)}.${c.slice(-2)}<br><small>누적</small>` : c;
+  const label = c => /Q$/.test(c) ? `${c.slice(2, 4)}.${c.slice(-2)}` : c;
   const head = `<tr><th class="fix1 fin-name">항목</th>${show.map(i => `<th class="${/Q$/.test(cols[i]) ? 'qcol' : ''}">${label(cols[i])}</th>`).join('')}</tr>`;
   const body = rows.map(r =>
     `<tr class="${KEY_ROWS.test(r.name) ? 'key' : ''}"><td class="fix1 fin-name">${r.name}</td>`
