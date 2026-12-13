@@ -34,6 +34,9 @@ td.name { font-weight:600; }
 /* 순위·종목명은 옆으로 넘겨도 고정 */
 .fix1 { position:sticky; left:0; z-index:1; width:40px; min-width:40px; }
 .fix2 { position:sticky; left:40px; z-index:1; box-shadow:2px 0 0 var(--line); }
+/* 종목명 열 폭: 예전(가장 긴 이름에 맞춰 약 200px)보다 30% 좁게. 넘치는 이름은 '…'로 줄임 (길게 누르면 전체 이름) */
+:root { --name-w:140px; }
+td.name, th.fix2 { width:var(--name-w); min-width:var(--name-w); max-width:var(--name-w); overflow:hidden; text-overflow:ellipsis; }
 thead .fix1, thead .fix2 { z-index:3; }
 .neg { color:var(--down); }
 .up { color:var(--up); }

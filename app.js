@@ -83,18 +83,19 @@ function chgCell(v) {
 
 // 표의 열: 제목, 데이터 키, 종류(text/num), 표시 방법
 // hide:true 인 열은 표에서 가려집니다. 다시 보이게 하려면 hide:true 를 지우세요.
+// 표에 보이는 순서 = 아래 줄 순서 (순위-종목명-등락률-현재가-PER-PBR-시가총액-외국인)
 const COLS = [
   { label:'순위', key:'rank', type:'num', cls:'c fix1', show:s => s.rank ?? '' },
   { label:'종목명', key:'name', type:'text', cls:'name fix2', show:s => s.name },
-  { label:'업종', key:'sector', type:'text', cls:'', hide:true, show:s => s.sector },
-  { label:'시가총액(억)', key:'mcap', type:'num', cls:'num', show:s => fmt(s.mcap) },
-  { label:'PBR', key:'pbr', type:'num', cls:'num', show:s => s.pbr == null ? '-' : fmt(s.pbr, 2) },
-  { label:'PER', key:'per', type:'num', cls:'num', show:s => s.per == null ? '-' : (s.per < 0 ? '<span class="neg">적자</span>' : fmt(s.per, 2)) },
-  { label:'현재가(원)', key:'price', type:'num', cls:'num', show:s => fmt(s.price) },
   { label:'등락률(%)', key:'chg', type:'num', cls:'num', show:s => chgCell(s.chg) },
+  { label:'현재가(원)', key:'price', type:'num', cls:'num', show:s => fmt(s.price) },
+  { label:'PER', key:'per', type:'num', cls:'num', show:s => s.per == null ? '-' : (s.per < 0 ? '<span class="neg">적자</span>' : fmt(s.per, 2)) },
+  { label:'PBR', key:'pbr', type:'num', cls:'num', show:s => s.pbr == null ? '-' : fmt(s.pbr, 2) },
+  { label:'시가총액(억)', key:'mcap', type:'num', cls:'num', show:s => fmt(s.mcap) },
+  { label:'외국인(%)', key:'fr', type:'num', cls:'num', show:s => s.fr == null ? '-' : fmt(s.fr, 2) },
+  { label:'업종', key:'sector', type:'text', cls:'', hide:true, show:s => s.sector },
   { label:'시장', key:'market', type:'text', cls:'c', hide:true, show:s => s.market },
   { label:'종목코드', key:'code', type:'text', cls:'c', hide:true, show:s => s.code },
-  { label:'외국인(%)', key:'fr', type:'num', cls:'num', show:s => s.fr == null ? '-' : fmt(s.fr, 2) },
 ];
 // 처음 정렬: 시가총액 높은순
 let sortKey = 'mcap', sortDir = 'desc';
