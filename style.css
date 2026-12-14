@@ -4,7 +4,7 @@
    ───────────────────────────────────────────── */
 :root { --bg:#f5f6f8; --card:#fff; --text:#1c1f26; --sub:#6b7280; --line:#e5e7eb; --accent:#1f2a44; --up:#d14343; --down:#2563eb; --head:#eef0f3; --zebra:#fafbfc; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --sub:#9aa1ad; --line:#2a2e36; --accent:#8fb0ff; --head:#23272f; --zebra:#1f2229; }
+  :root { --bg:#111317; --card:#1b1e24; --text:#eceef2; --sub:#9aa1ad; --line:#2a2e36; --accent:#8fb0ff; --head:#23272f; --zebra:#1f2229; --up:#ff7aa8; --down:#5ec8ff;}
 }
 * { box-sizing:border-box; }
 html, body { height:100%; }
